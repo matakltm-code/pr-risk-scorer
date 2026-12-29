@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+web/node_modules/
+
+# Build outputs
+dist/
+build/
+web/dist/
+coverage/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+web/.env
+web/.env.*
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Local workspace metadata
+metadata.json

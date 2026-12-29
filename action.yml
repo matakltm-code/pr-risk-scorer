@@ -1,0 +1,38 @@
+name: "PR Risk Scorer"
+description: "Deterministically scores pull request diffs 0–100 for unsafe migrations, missing tests, leaked secrets, and API contract breaks."
+author: "Micheal Ataklt <matakltm.code@gmail.com>"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  adapter:
+    description: "Stack adapter used by rule heuristics (generic, typescript, laravel, python)."
+    required: false
+    default: "generic"
+  fail-above:
+    description: "Fail the check when risk score meets or exceeds this threshold (0–100)."
+    required: false
+    default: "70"
+  comment-on-pr:
+    description: "Post or update a Markdown scorecard comment on the pull request."
+    required: false
+    default: "true"
+  ai-summary:
+    description: "Append an optional Gemini prose summary after deterministic scoring (requires GEMINI_API_KEY)."
+    required: false
+    default: "false"
+
+outputs:
+  score:
+    description: "Computed deterministic PR risk score (0–100)."
+  risk-level:
+    description: "Semantic risk label (Low Risk, Medium Risk, High Risk)."
+  blocked:
+    description: "Whether the score met or exceeded fail-above (true or false)."
+  markdown:
+    description: "Rendered GitHub PR comment Markdown report."
+
+runs:
+  using: "node20"
+  main: "dist/action.js"

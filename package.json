@@ -1,0 +1,52 @@
+{
+  "name": "pr-risk-scorer",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Deterministic pull request risk scoring GitHub Action and interactive web playground.",
+  "type": "module",
+  "author": {
+    "name": "Micheal Ataklt",
+    "email": "matakltm.code@gmail.com"
+  },
+  "contact": {
+    "phone": "0913833334"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/matakltm-code/pr-risk-scorer.git"
+  },
+  "homepage": "https://github.com/matakltm-code/pr-risk-scorer#readme",
+  "bugs": {
+    "url": "https://github.com/matakltm-code/pr-risk-scorer/issues"
+  },
+  "scripts": {
+    "dev": "vite --port=3000 --host=0.0.0.0",
+    "build": "vite build",
+    "build:action": "esbuild src/action.ts --bundle --platform=node --target=node20 --format=cjs --outfile=dist/action.js",
+    "preview": "vite preview",
+    "clean": "rm -rf dist web/dist",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@google/genai": "^2.4.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.1",
+    "lucide-react": "^0.546.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "vite": "^8.3.0",
+    "express": "^4.21.2",
+    "dotenv": "^17.2.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.4.21",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "@types/express": "^4.17.21"
+  }
+}

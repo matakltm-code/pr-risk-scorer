@@ -1,11 +1,118 @@
-<div align="center">
+# PR Risk Scorer
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Deterministic pull request risk scoring before merge. Evaluates unified git diffs on a 0–100 scale for unsafe database migrations, missing test coverage, leaked secrets, and API contract breaks—with zero required LLM calls and an optional AI summary when enabled.
 
-  <h1>Built with AI Studio</h2>
+## Monorepo Layout
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+```text
+.
+├── action.yml              # GitHub Action manifest (Node 20)
+├── src/                    # Action entrypoint & deterministic scoring engine
+│   ├── action.ts           # Reads PR diff, computes score, posts comment, gates merge
+│   ├── diffParser.ts       # Unified diff parser with exact line tracking
+│   ├── scorer.ts           # Weighted 0–100 calculator & critical secret policy
+│   ├── reporter.ts         # GitHub PR Markdown & workflow YAML formatter
+│   ├── types.ts            # Shared TypeScript interfaces
+│   └── rules/
+│       ├── index.ts
+│       ├── migrations.ts
+│       ├── tests.ts
+│       ├── secrets.ts
+│       └── apiContracts.ts
+├── web/                    # Standalone Vite + React + TypeScript + Tailwind playground
+│   ├── index.html
+│   ├── package.json
+│   ├── tsconfig.json
+│   ├── vite.config.ts
+│   └── src/
+│       ├── App.tsx
+│       ├── components/     # Header, DiffPlayground, ScorecardPreview, SetupWizard, RulesModal
+│       └── lib/            # Browser-bundled deterministic engine & preset diffs
+├── package.json            # Root scripts (dev, build, build:action, lint)
+├── tsconfig.json           # Root TypeScript check covering src/ and web/src/
+└── vite.config.ts          # Convenience root Vite config targeting web/
+```
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Local Development
 
-</div>
+Run the interactive web playground directly inside `web/`:
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+Or run from the repo root:
+
+```bash
+npm install
+npm run dev
+```
+
+Build commands:
+
+```bash
+npm run lint           # Type-check both src/ and web/src/
+npm run build          # Build the web playground into dist/
+npm run build:action   # Bundle src/action.ts into dist/action.js for the GitHub Action
+```
+
+## GitHub Actions Setup
+
+Add `.github/workflows/pr-risk.yml` to your repository:
+
+```yaml
+name: PR Risk Scorer
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  risk-score:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: matakltm-code/pr-risk-scorer@v1
+        with:
+          adapter: generic
+          fail-above: 70
+          comment-on-pr: true
+          ai-summary: false
+```
+
+### Action Inputs
+
+| Input | Default | Description |
+| :--- | :--- | :--- |
+| `adapter` | `generic` | Stack heuristics (`generic`, `typescript`, `laravel`, `python`) |
+| `fail-above` | `70` | Exits non-zero when risk score meets or exceeds this threshold |
+| `comment-on-pr` | `true` | Posts or updates a Markdown scorecard comment on the PR |
+| `ai-summary` | `false` | Appends an optional Gemini summary after scoring when `GEMINI_API_KEY` is provided |
+
+## Scoring Ruleset
+
+Every category breakdown bar equals the exact sum of triggered findings in that category, capped at the category's maximum weight:
+
+| Category | Max Weight | Rules |
+| :--- | ---: | :--- |
+| **DB Migrations** | 35 pts | `DB-MIG-001` (non-concurrent index), `DB-MIG-002` (destructive drop/truncate), `DB-MIG-003` (table rewrite / NOT NULL without default), `DB-MIG-004` (unindexed foreign key) |
+| **Test Coverage** | 25 pts | `TEST-COV-001` (production change without test diff), `TEST-COV-002` (new branching/throw without unit tests), `TEST-COV-003` (skipped test directives) |
+| **Secret Hygiene** | 20 pts | `SEC-LEAK-001`–`006` (Stripe live keys, AWS access keys, webhook secrets, private PEMs, cloud/SaaS tokens, JWTs & high-entropy literals; values redacted in output) |
+| **API Contracts** | 20 pts | `API-CTR-001` (removed route), `API-CTR-002` (removed response field), `API-CTR-003` (unverified exported service return change), `API-CTR-004` (HTTP status mutation) |
+
+**Risk bands:** `0–39` Low Risk · `40–69` Medium Risk · `70–100` High Risk.  
+**Critical secret policy:** Live credential leaks escalate the overall risk score to a minimum floor of `85` (1 critical secret) or `92` (2+ critical secrets) so exposed keys cannot pass under the additive 20-point category cap. The base weighted score and escalation reason are always displayed transparently in the scorecard.
+
+## Environment Variables
+
+See `.env.example`. Deterministic scoring requires no API keys. `GEMINI_API_KEY` is only read by the GitHub Action when `ai-summary: true`.
+
+## Author & Contact
+
+- **Author:** Micheal Ataklt
+- **Email:** [matakltm.code@gmail.com](mailto:matakltm.code@gmail.com)
+- **Phone:** `0913833334`
+- **Repository:** [https://github.com/matakltm-code/pr-risk-scorer](https://github.com/matakltm-code/pr-risk-scorer)
