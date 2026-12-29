@@ -32,3 +32,17 @@ npm run test:coverage  # Verify all unit tests pass with 100% core coverage
 npm run build:action   # Confirm dist/action.cjs bundles cleanly
 cd web && npm run lint && npm run build
 ```
+
+## Releasing the Action (`@v1`)
+
+`main` stays free of bundled artifacts (`dist/` is gitignored). When cutting a release for external repositories:
+
+1. Tag the tested commit with a semver tag (`vMAJOR.MINOR.PATCH`) and push it:
+   ```bash
+   git tag v1.0.0
+   git push origin v1.0.0
+   ```
+2. `.github/workflows/release-action.yml` automatically runs lint, unit tests with the 100% core coverage gate, and `npm run build:action`.
+3. It force-adds only `dist/action.cjs` onto the `release/v1` branch and moves the floating major tag `v1` to that commit so `uses: matakltm-code/pr-risk-scorer@v1` works without requiring consumers to build anything.
+4. You can also re-run publishing manually via **Actions → Release Action → Run workflow** with an existing `vMAJOR.MINOR.PATCH` tag.
+

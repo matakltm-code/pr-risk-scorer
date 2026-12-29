@@ -105,11 +105,28 @@ jobs:
 | Input | Default | Description |
 | :--- | :--- | :--- |
 | `adapter` | `generic` | Stack heuristics (`generic`, `typescript`, `laravel`, `python`) |
-| `fail-above` | `70` | Exits non-zero when risk score meets or exceeds this threshold |
+| `fail-above` | `70` (fallback) | Exits non-zero when score ≥ threshold. Overrides `.pr-risk.json` `failAbove` when explicitly set |
 | `comment-on-pr` | `true` | Posts or updates a Markdown scorecard comment on the PR |
 | `ai-summary` | `false` | Appends an optional Gemini summary after scoring when `GEMINI_API_KEY` is provided |
 | `config-path` | `.pr-risk.json` | Optional JSON config file overriding `failAbove`, `weights`, and `ignore` globs |
 | `github-token` | `""` | GitHub token for PR comments (falls back to `GITHUB_TOKEN` env var) |
+
+### Optional `.pr-risk.json` Config
+
+Add a `.pr-risk.json` file at your repo root to customize defaults without repeating workflow inputs. Precedence for the merge gate is: explicit `fail-above` input → `.pr-risk.json` `failAbove` → fallback `70`.
+
+```json
+{
+  "failAbove": 60,
+  "weights": {
+    "migrations": 40,
+    "tests": 25,
+    "secrets": 20,
+    "apiContracts": 15
+  },
+  "ignore": ["generated/**", "**/*.snapshot.ts"]
+}
+```
 
 ## Scoring Ruleset
 

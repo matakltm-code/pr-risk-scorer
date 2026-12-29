@@ -267,6 +267,12 @@ async function run(): Promise<void> {
   const config = loadRepoConfig(configPath);
   const explicitThreshold = process.env.INPUT_FAIL_ABOVE?.trim();
   const threshold = explicitThreshold ? parseThreshold(explicitThreshold) : (config.failAbove ?? 70);
+  const thresholdSource = explicitThreshold
+    ? 'fail-above input'
+    : config.failAbove !== undefined
+      ? configPath
+      : 'default';
+  console.log(`Using merge-gate threshold ${threshold}/100 (source: ${thresholdSource}).`);
   const shouldComment = readInput('comment-on-pr', 'true').toLowerCase() === 'true';
   const useAiSummary = readInput('ai-summary', 'false').toLowerCase() === 'true';
   const githubToken = readInput('github-token', '') || process.env.GITHUB_TOKEN?.trim() || '';

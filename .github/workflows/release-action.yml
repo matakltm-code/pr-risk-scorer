@@ -1,0 +1,95 @@
+name: Release Action
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build and publish (e.g. v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-action-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish-bundle:
+    name: Build & Publish Bundled Action
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve release tag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          TAG="${INPUT_TAG:-$REF_NAME}"
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Invalid semver tag '$TAG'. Expected format vMAJOR.MINOR.PATCH (e.g. v1.0.0)." >&2
+            exit 1
+          fi
+          MAJOR_TAG="${TAG%%.*}"
+          RELEASE_BRANCH="release/${MAJOR_TAG}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "major-tag=${MAJOR_TAG}" >> "$GITHUB_OUTPUT"
+          echo "release-branch=${RELEASE_BRANCH}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.meta.outputs.tag }}
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Type-check Action and web source
+        run: npm run lint
+
+      - name: Run unit tests and enforce 100% core coverage
+        run: npm run test:coverage
+
+      - name: Bundle GitHub Action
+        run: |
+          npm run build:action
+          test -f dist/action.cjs
+          ls -lh dist/action.cjs
+
+      - name: Publish bundled commit to release branch and major tag
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          MAJOR_TAG: ${{ steps.meta.outputs.major-tag }}
+          RELEASE_BRANCH: ${{ steps.meta.outputs.release-branch }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B "$RELEASE_BRANCH"
+          git add -f dist/action.cjs
+
+          if git diff --cached --quiet; then
+            echo "No bundle changes to commit for ${TAG}."
+          else
+            git commit -m "chore(release): bundle dist/action.cjs for ${TAG}"
+          fi
+
+          git push --force-with-lease origin "HEAD:refs/heads/${RELEASE_BRANCH}" 2>/dev/null \
+            || git push --force origin "HEAD:refs/heads/${RELEASE_BRANCH}"
+
+          git tag -f "$MAJOR_TAG" HEAD
+          git push --force origin "refs/tags/${MAJOR_TAG}"
+
+          echo "Published ${TAG} bundle to branch ${RELEASE_BRANCH} and floating tag ${MAJOR_TAG}."

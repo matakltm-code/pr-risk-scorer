@@ -11,9 +11,8 @@ inputs:
     required: false
     default: "generic"
   fail-above:
-    description: "Fail the check when risk score meets or exceeds this threshold (0–100)."
+    description: "Fail the check when risk score meets or exceeds this threshold (0–100). Overrides .pr-risk.json failAbove; falls back to 70 if neither is set."
     required: false
-    default: "70"
   comment-on-pr:
     description: "Post or update a Markdown scorecard comment on the pull request."
     required: false
