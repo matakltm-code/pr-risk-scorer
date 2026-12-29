@@ -213,3 +213,12 @@ details.finding-item > summary {
 details.finding-item > summary::-webkit-details-marker {
   display: none;
 }
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}

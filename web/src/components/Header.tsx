@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Menu, ShieldCheck, X } from 'lucide-react';
 
 interface HeaderProps {
@@ -26,6 +26,17 @@ function GitHubIcon({ className }: { className?: string }) {
 export function Header({ onOpenRules }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileMenuOpen]);
+
   const handleOpenRulesMobile = () => {
     setMobileMenuOpen(false);
     onOpenRules();
@@ -36,6 +47,7 @@ export function Header({ onOpenRules }: HeaderProps) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
         <a
           href="#"
+          onClick={() => setMobileMenuOpen(false)}
           className="flex items-center gap-2.5 text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-sm whitespace-nowrap shrink-0"
         >
           <span

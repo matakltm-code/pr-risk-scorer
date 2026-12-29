@@ -4,6 +4,8 @@
 
 Deterministic pull request risk scoring before merge. Evaluates unified git diffs on a 0–100 scale for unsafe database migrations, missing test coverage, leaked secrets, and API contract breaks—with zero required LLM calls and an optional AI summary when enabled.
 
+**Live Playground:** Try diffs directly in your browser at [pr-risk-scorer-web.vercel.app](https://pr-risk-scorer-web.vercel.app/).
+
 ## Monorepo Layout
 
 ```text
