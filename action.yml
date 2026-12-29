@@ -26,6 +26,10 @@ inputs:
     description: "Optional path to a JSON config file overriding fail-above, weights, and ignore globs."
     required: false
     default: ".pr-risk.json"
+  github-token:
+    description: "GitHub token used to post or update PR scorecard comments (defaults to GITHUB_TOKEN env var)."
+    required: false
+    default: ""
 
 outputs:
   score:
@@ -41,4 +45,4 @@ outputs:
 
 runs:
   using: "node20"
-  main: "dist/action.js"
+  main: "dist/action.cjs"

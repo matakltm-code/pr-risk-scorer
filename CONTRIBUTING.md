@@ -29,6 +29,6 @@ Before opening a pull request, run:
 ```bash
 npm run lint           # Type-check both src/ and web/src/
 npm run test:coverage  # Verify all unit tests pass with 100% core coverage
-npm run build:action   # Confirm dist/action.js bundles cleanly
+npm run build:action   # Confirm dist/action.cjs bundles cleanly
 cd web && npm run lint && npm run build
 ```

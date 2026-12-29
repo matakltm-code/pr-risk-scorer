@@ -60,7 +60,7 @@ Build commands:
 npm run lint           # Type-check both src/ and web/src/
 npm run test:coverage  # Run unit tests with 100% core coverage gate
 npm run build          # Build the web playground into dist/
-npm run build:action   # Bundle src/action.ts into dist/action.js for the GitHub Action
+npm run build:action   # Bundle src/action.ts into dist/action.cjs for the GitHub Action
 ```
 
 ### Testing & CI
@@ -69,7 +69,7 @@ CI runs on every pull request, push to `main`, and manual dispatch via `.github/
 
 ### Dogfooding & Testing
 
-Pull requests targeting `main` also run `.github/workflows/pr-risk-dogfood.yml`, which bundles `dist/action.js` and executes the local Action (`uses: ./`) with `fail-above: 100` so docs and UI PRs are scored without being blocked. To verify the full PR loop:
+Pull requests targeting `main` also run `.github/workflows/pr-risk-dogfood.yml`, which bundles `dist/action.cjs` and executes the local Action (`uses: ./`) with `fail-above: 100` so docs and UI PRs are scored without being blocked. To verify the full PR loop:
 
 1. Push a test branch to this repository and open a pull request targeting `main` on GitHub.
 2. Confirm the **PR Risk Dogfood** check posts a single scorecard comment (marked with `<!-- pr-risk-scorer -->`), logs `score`, `risk-level`, `blocked`, and `findings-count` outputs, and writes a summary table to the job's Step Summary.
@@ -108,6 +108,8 @@ jobs:
 | `fail-above` | `70` | Exits non-zero when risk score meets or exceeds this threshold |
 | `comment-on-pr` | `true` | Posts or updates a Markdown scorecard comment on the PR |
 | `ai-summary` | `false` | Appends an optional Gemini summary after scoring when `GEMINI_API_KEY` is provided |
+| `config-path` | `.pr-risk.json` | Optional JSON config file overriding `failAbove`, `weights`, and `ignore` globs |
+| `github-token` | `""` | GitHub token for PR comments (falls back to `GITHUB_TOKEN` env var) |
 
 ## Scoring Ruleset
 

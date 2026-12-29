@@ -34,14 +34,16 @@ jobs:
         run: npm ci
 
       - name: Bundle local GitHub Action
-        run: npm run build:action
+        run: |
+          npm run build:action
+          test -f dist/action.cjs
+          ls -lh dist/action.cjs
 
       - name: Score pull request with local Action
         id: risk-score
         uses: ./
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
         with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
           adapter: generic
           fail-above: "100"
           comment-on-pr: "true"

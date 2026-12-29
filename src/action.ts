@@ -71,12 +71,24 @@ function loadRepoConfig(configPath: string): RepoConfig {
 
 function loadPullRequestEvent(): PullRequestEvent | null {
   const eventPath = process.env.GITHUB_EVENT_PATH;
-  if (!eventPath || !existsSync(eventPath)) return null;
-  try {
-    return JSON.parse(readFileSync(eventPath, 'utf8')) as PullRequestEvent;
-  } catch {
+  if (!eventPath || !existsSync(eventPath)) {
+    console.log('No GITHUB_EVENT_PATH payload found; falling back to local git diff.');
     return null;
   }
+  try {
+    return JSON.parse(readFileSync(eventPath, 'utf8')) as PullRequestEvent;
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.warn(`Failed to parse GITHUB_EVENT_PATH (${eventPath}): ${message}`);
+    return null;
+  }
+}
+
+function runGitDiff(args: string[]): string {
+  return execFileSync('git', ['diff', '--unified=3', ...args], {
+    encoding: 'utf8',
+    maxBuffer: 20 * 1024 * 1024,
+  });
 }
 
 function getDiff(event: PullRequestEvent | null): string {
@@ -84,16 +96,23 @@ function getDiff(event: PullRequestEvent | null): string {
   const headSha = event?.pull_request?.head?.sha;
 
   if (baseSha && headSha) {
-    return execFileSync('git', ['diff', '--unified=3', `${baseSha}...${headSha}`], {
-      encoding: 'utf8',
-      maxBuffer: 20 * 1024 * 1024,
-    });
+    try {
+      console.log(`Computing PR diff for ${baseSha.slice(0, 7)}...${headSha.slice(0, 7)}`);
+      return runGitDiff([`${baseSha}...${headSha}`]);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.warn(`PR range diff failed (${message}); trying HEAD~1..HEAD fallback.`);
+    }
   }
 
-  return execFileSync('git', ['diff', '--unified=3', 'HEAD~1', 'HEAD'], {
-    encoding: 'utf8',
-    maxBuffer: 20 * 1024 * 1024,
-  });
+  try {
+    return runGitDiff(['HEAD~1', 'HEAD']);
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    throw new Error(
+      `Unable to compute git diff (${message}). Ensure actions/checkout uses fetch-depth: 0.`,
+    );
+  }
 }
 
 async function generateOptionalAiSummary(result: ScanResult): Promise<string | null> {
@@ -146,6 +165,15 @@ async function generateOptionalAiSummary(result: ScanResult): Promise<string | n
   }
 }
 
+async function readApiError(res: Response): Promise<string> {
+  try {
+    const text = (await res.text()).trim();
+    return text ? ` — ${text.slice(0, 240)}` : '';
+  } catch {
+    return '';
+  }
+}
+
 async function findExistingCommentId(
   repo: string,
   prNumber: number,
@@ -157,7 +185,10 @@ async function findExistingCommentId(
     const listUrl = `https://api.github.com/repos/${repo}/issues/${prNumber}/comments?per_page=100&page=${page}`;
     const existingRes = await fetch(listUrl, { headers });
     if (!existingRes.ok) {
-      throw new Error(`Failed to list PR comments (${existingRes.status})`);
+      const detail = await readApiError(existingRes);
+      throw new Error(
+        `Failed to list PR #${prNumber} comments (HTTP ${existingRes.status}${detail}). Verify pull-requests: write permission.`,
+      );
     }
 
     const comments = (await existingRes.json()) as Array<{ id: number; body?: string }>;
@@ -168,10 +199,16 @@ async function findExistingCommentId(
   }
 }
 
-async function upsertPrComment(prNumber: number, body: string): Promise<void> {
-  const token = process.env.GITHUB_TOKEN;
+async function upsertPrComment(prNumber: number, body: string, token: string): Promise<void> {
   const repo = process.env.GITHUB_REPOSITORY;
-  if (!token || !repo) return;
+  if (!token) {
+    console.warn('Skipping PR comment: neither github-token input nor GITHUB_TOKEN env var is set.');
+    return;
+  }
+  if (!repo) {
+    console.warn('Skipping PR comment: GITHUB_REPOSITORY is not set.');
+    return;
+  }
 
   const headers = {
     Authorization: `Bearer ${token}`,
@@ -189,7 +226,13 @@ async function upsertPrComment(prNumber: number, body: string): Promise<void> {
       headers,
       body: JSON.stringify({ body: markedBody }),
     });
-    if (!res.ok) throw new Error(`Failed to update PR comment (${res.status})`);
+    if (!res.ok) {
+      const detail = await readApiError(res);
+      throw new Error(
+        `Failed to update PR comment #${existingId} on PR #${prNumber} (HTTP ${res.status}${detail}).`,
+      );
+    }
+    console.log(`Updated PR scorecard comment #${existingId} on PR #${prNumber}.`);
     return;
   }
 
@@ -199,7 +242,14 @@ async function upsertPrComment(prNumber: number, body: string): Promise<void> {
     headers,
     body: JSON.stringify({ body: markedBody }),
   });
-  if (!res.ok) throw new Error(`Failed to create PR comment (${res.status})`);
+  if (!res.ok) {
+    const detail = await readApiError(res);
+    throw new Error(
+      `Failed to create PR comment on PR #${prNumber} (HTTP ${res.status}${detail}). Verify pull-requests: write permission.`,
+    );
+  }
+  const created = (await res.json()) as { id?: number };
+  console.log(`Created PR scorecard comment${created.id ? ` #${created.id}` : ''} on PR #${prNumber}.`);
 }
 
 function writeOutputs(outputs: Record<string, string>): void {
@@ -219,6 +269,7 @@ async function run(): Promise<void> {
   const threshold = explicitThreshold ? parseThreshold(explicitThreshold) : (config.failAbove ?? 70);
   const shouldComment = readInput('comment-on-pr', 'true').toLowerCase() === 'true';
   const useAiSummary = readInput('ai-summary', 'false').toLowerCase() === 'true';
+  const githubToken = readInput('github-token', '') || process.env.GITHUB_TOKEN?.trim() || '';
 
   const event = loadPullRequestEvent();
   const diff = getDiff(event);
@@ -252,8 +303,12 @@ async function run(): Promise<void> {
   }
 
   const prNumber = event?.pull_request?.number ?? event?.number;
-  if (shouldComment && prNumber) {
-    await upsertPrComment(prNumber, markdown);
+  if (shouldComment) {
+    if (prNumber) {
+      await upsertPrComment(prNumber, markdown, githubToken);
+    } else {
+      console.log('Skipping PR comment: event payload has no pull request number.');
+    }
   }
 
   console.log(markdown);
