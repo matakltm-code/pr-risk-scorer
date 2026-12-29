@@ -1,0 +1,55 @@
+name: PR Risk Dogfood
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: pr-risk-dogfood-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dogfood:
+    name: Run Local Action
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Bundle local GitHub Action
+        run: npm run build:action
+
+      - name: Score pull request with local Action
+        id: risk-score
+        uses: ./
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          adapter: generic
+          fail-above: "100"
+          comment-on-pr: "true"
+          ai-summary: "false"
+
+      - name: Verify Action outputs
+        run: |
+          echo "score=${{ steps.risk-score.outputs.score }}"
+          echo "risk-level=${{ steps.risk-score.outputs.risk-level }}"
+          echo "blocked=${{ steps.risk-score.outputs.blocked }}"
+          echo "findings-count=${{ steps.risk-score.outputs.findings-count }}"

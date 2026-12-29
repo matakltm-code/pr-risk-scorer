@@ -67,6 +67,14 @@ npm run build:action   # Bundle src/action.ts into dist/action.js for the GitHub
 
 CI runs on every pull request, push to `main`, and manual dispatch via `.github/workflows/ci.yml`. Deterministic core modules (`src/diffParser.ts`, `src/scorer.ts`, `src/reporter.ts`, and `src/rules/**`) are gated at **100% coverage** across lines, branches, functions, and statements—coverage reports are uploaded as temporary workflow artifacts and never committed to Git. See [CONTRIBUTING.md](./CONTRIBUTING.md) for contributor rules.
 
+### Dogfooding & Testing
+
+Pull requests targeting `main` also run `.github/workflows/pr-risk-dogfood.yml`, which bundles `dist/action.js` and executes the local Action (`uses: ./`) with `fail-above: 100` so docs and UI PRs are scored without being blocked. To verify the full PR loop:
+
+1. Push a test branch to this repository and open a pull request targeting `main` on GitHub.
+2. Confirm the **PR Risk Dogfood** check posts a single scorecard comment (marked with `<!-- pr-risk-scorer -->`), logs `score`, `risk-level`, `blocked`, and `findings-count` outputs, and writes a summary table to the job's Step Summary.
+3. Push a second commit to the same branch and confirm the existing PR comment is updated in place with no duplicate comment created.
+
 ## GitHub Actions Setup
 
 Add `.github/workflows/pr-risk.yml` to your repository:
