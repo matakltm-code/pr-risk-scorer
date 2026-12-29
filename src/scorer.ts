@@ -1,4 +1,4 @@
-import { parseUnifiedDiff } from './diffParser';
+import { DEFAULT_IGNORE_PATTERNS, parseUnifiedDiff, shouldIgnorePath } from './diffParser';
 import {
   CATEGORY_CONFIG,
   CATEGORY_ORDER,
@@ -9,10 +9,14 @@ import {
 } from './rules';
 import type {
   CategoryBreakdown,
+  CategoryWeights,
   Finding,
+  ParsedDiff,
+  RiskCategory,
   RiskTone,
   ScanResult,
   ScoreEscalation,
+  ScoreOptions,
   StackAdapter,
 } from './types';
 
@@ -36,6 +40,22 @@ function overallLabel(tone: RiskTone): 'Low Risk' | 'Medium Risk' | 'High Risk' 
   return 'Low Risk';
 }
 
+function resolveSingleWeight(value: number | undefined, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    return fallback;
+  }
+  return Math.round(value);
+}
+
+function resolveWeights(overrides?: CategoryWeights): Record<RiskCategory, number> {
+  return {
+    migrations: resolveSingleWeight(overrides?.migrations, CATEGORY_CONFIG.migrations.max),
+    tests: resolveSingleWeight(overrides?.tests, CATEGORY_CONFIG.tests.max),
+    secrets: resolveSingleWeight(overrides?.secrets, CATEGORY_CONFIG.secrets.max),
+    apiContracts: resolveSingleWeight(overrides?.apiContracts, CATEGORY_CONFIG.apiContracts.max),
+  };
+}
+
 function sortFindings(findings: Finding[]): Finding[] {
   const severityRank: Record<Finding['severity'], number> = {
     critical: 4,
@@ -50,32 +70,52 @@ function sortFindings(findings: Finding[]): Finding[] {
   });
 }
 
-export function scoreDiff(rawDiff: string, adapter: StackAdapter = 'generic'): ScanResult {
+export function scoreDiff(
+  rawDiff: string,
+  adapter: StackAdapter = 'generic',
+  options?: ScoreOptions,
+): ScanResult {
   const start = performance.now();
   const parsed = parseUnifiedDiff(rawDiff);
+  const weights = resolveWeights(options?.weights);
+  const ignorePatterns = options?.ignore
+    ? [...DEFAULT_IGNORE_PATTERNS, ...options.ignore]
+    : DEFAULT_IGNORE_PATTERNS;
+
+  const scannableFiles = parsed.files.filter(
+    (file) => !file.isBinary && !shouldIgnorePath(file.path, ignorePatterns),
+  );
+  const ignoredFiles = parsed.files.length - scannableFiles.length;
+  const scannableDiff: ParsedDiff = {
+    files: scannableFiles,
+    totalAdditions: scannableFiles.reduce((acc, f) => acc + f.additions, 0),
+    totalDeletions: scannableFiles.reduce((acc, f) => acc + f.deletions, 0),
+    summary: parsed.summary,
+  };
 
   const rawFindings: Finding[] = [
-    ...evaluateMigrationRules(parsed, adapter),
-    ...evaluateTestRules(parsed, adapter),
-    ...evaluateSecretRules(parsed, adapter),
-    ...evaluateApiContractRules(parsed, adapter),
+    ...evaluateMigrationRules(scannableDiff, adapter),
+    ...evaluateTestRules(scannableDiff, adapter),
+    ...evaluateSecretRules(scannableDiff, adapter),
+    ...evaluateApiContractRules(scannableDiff, adapter),
   ];
 
   const findings = sortFindings(rawFindings);
 
   const breakdown: CategoryBreakdown[] = CATEGORY_ORDER.map((categoryId) => {
     const config = CATEGORY_CONFIG[categoryId];
+    const max = weights[categoryId];
     const catFindings = findings.filter((f) => f.category === categoryId);
     const rawScore = catFindings.reduce((sum, f) => sum + f.points, 0);
-    const score = Math.min(config.max, rawScore);
+    const score = Math.min(max, rawScore);
 
     return {
       id: categoryId,
       label: config.label,
       score,
       rawScore,
-      max: config.max,
-      tone: categoryTone(score, config.max),
+      max,
+      tone: categoryTone(score, max),
       findingCount: catFindings.length,
     };
   });
@@ -121,6 +161,7 @@ export function scoreDiff(rawDiff: string, adapter: StackAdapter = 'generic'): S
     breakdown,
     findings,
     filesChanged: parsed.files.length,
+    ignoredFiles,
     additions: parsed.totalAdditions,
     deletions: parsed.totalDeletions,
     summary: parsed.summary,

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { formatFileLocation, parseUnifiedDiff } from '../src/diffParser';
+import {
+  DEFAULT_IGNORE_PATTERNS,
+  formatFileLocation,
+  globToRegExp,
+  parseUnifiedDiff,
+  shouldIgnorePath,
+} from '../src/diffParser';
 
 describe('parseUnifiedDiff', () => {
   it('handles empty input and leading preamble text before any diff header', () => {
@@ -61,9 +67,42 @@ describe('parseUnifiedDiff', () => {
     const parsed = parseUnifiedDiff(raw);
     expect(parsed.files).toHaveLength(1);
     expect(parsed.files[0].isDeletedFile).toBe(true);
+    expect(parsed.files[0].isRenamed).toBe(true);
     expect(parsed.files[0].path).toBe('old.ts');
     expect(parsed.files[0].deletions).toBe(1);
     expect(parsed.summary).toBe('1 file changed (+0, -1)');
+  });
+
+  it('marks files as renamed when oldPath and newPath differ without rename headers', () => {
+    const raw = [
+      'diff --git a/src/oldName.ts b/src/newName.ts',
+      '--- a/src/oldName.ts',
+      '+++ b/src/newName.ts',
+      '@@ -1,1 +1,1 @@',
+      '-export const v = 1;',
+      '+export const v = 2;',
+    ].join('\n');
+
+    const parsed = parseUnifiedDiff(raw);
+    expect(parsed.files).toHaveLength(1);
+    expect(parsed.files[0].isRenamed).toBe(true);
+    expect(parsed.files[0].path).toBe('src/newName.ts');
+  });
+
+  it('marks binary files cleanly without inventing additions or deletions', () => {
+    const raw = [
+      'diff --git a/assets/logo.png b/assets/logo.png',
+      'Binary files a/assets/logo.png and b/assets/logo.png differ',
+      'diff --git a/assets/icon.bin b/assets/icon.bin',
+      'GIT binary patch',
+      'literal 0',
+    ].join('\n');
+
+    const parsed = parseUnifiedDiff(raw);
+    expect(parsed.files).toHaveLength(2);
+    expect(parsed.files[0].isBinary).toBe(true);
+    expect(parsed.files[0].additions).toBe(0);
+    expect(parsed.files[1].isBinary).toBe(true);
   });
 
   it('handles deleted file header where newPath is /dev/null on diff --git line', () => {
@@ -110,6 +149,18 @@ describe('parseUnifiedDiff', () => {
     const parsed = parseUnifiedDiff(raw);
     expect(parsed.files).toHaveLength(1);
     expect(parsed.files[0].path).toBe('solo.ts');
+  });
+});
+
+describe('globToRegExp & shouldIgnorePath', () => {
+  it('matches default lockfiles, vendored/dist paths, minified files, and custom globs', () => {
+    expect(shouldIgnorePath('package-lock.json', DEFAULT_IGNORE_PATTERNS)).toBe(true);
+    expect(shouldIgnorePath('./vendor/pkg/index.php', DEFAULT_IGNORE_PATTERNS)).toBe(true);
+    expect(shouldIgnorePath('web/dist/app.min.js', DEFAULT_IGNORE_PATTERNS)).toBe(true);
+    expect(shouldIgnorePath('app.min.js', DEFAULT_IGNORE_PATTERNS)).toBe(true);
+    expect(shouldIgnorePath('src/service.ts', DEFAULT_IGNORE_PATTERNS)).toBe(false);
+    expect(globToRegExp('/docs/v?.md').test('docs/v2.md')).toBe(true);
+    expect(globToRegExp('docs/v?.md').test('docs/v10.md')).toBe(false);
   });
 });
 

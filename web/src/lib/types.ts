@@ -25,6 +25,8 @@ export interface DiffFile {
   deletions: number;
   isNewFile: boolean;
   isDeletedFile: boolean;
+  isRenamed: boolean;
+  isBinary: boolean;
   lines: DiffLine[];
   addedLines: Array<{ content: string; lineNumber: number }>;
   removedLines: Array<{ content: string; lineNumber: number }>;
@@ -58,6 +60,19 @@ export interface CategoryWeightConfig {
   description: string;
 }
 
+export type CategoryWeights = Partial<Record<RiskCategory, number>>;
+
+export interface ScoreOptions {
+  weights?: CategoryWeights;
+  ignore?: string[];
+}
+
+export interface RepoConfig {
+  failAbove?: number;
+  weights?: CategoryWeights;
+  ignore?: string[];
+}
+
 export interface CategoryBreakdown {
   id: RiskCategory;
   label: string;
@@ -83,6 +98,7 @@ export interface ScanResult {
   breakdown: CategoryBreakdown[];
   findings: Finding[];
   filesChanged: number;
+  ignoredFiles: number;
   additions: number;
   deletions: number;
   summary: string;

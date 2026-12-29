@@ -1,17 +1,24 @@
 import { formatFileLocation } from './diffParser';
 import type { ScanResult, WizardConfig } from './types';
 
-export function formatScorecardMarkdown(result: ScanResult, threshold: number): string {
-  const blocked = result.score >= threshold;
-  const gateText = blocked
+export const REPORT_MARKER = '<!-- pr-risk-scorer -->';
+
+function gateSummary(score: number, threshold: number): string {
+  return score >= threshold
     ? `Merge Blocked (score ≥ ${threshold})`
     : `Merge Allowed (score < ${threshold})`;
+}
+
+export function formatScorecardMarkdown(result: ScanResult, threshold: number): string {
+  const gateText = gateSummary(result.score, threshold);
+  const ignoredNote = result.ignoredFiles > 0 ? ` · **Ignored:** ${result.ignoredFiles}` : '';
 
   const lines: string[] = [
+    REPORT_MARKER,
     `### PR Risk Scorecard: ${result.score}/100 — ${result.label}`,
     '',
     `**Merge gate:** ${gateText}  `,
-    `**Adapter:** \`${result.adapter}\` · **Files:** ${result.summary} · **LLM calls:** 0`,
+    `**Adapter:** \`${result.adapter}\` · **Files:** ${result.summary}${ignoredNote} · **LLM calls:** 0`,
   ];
 
   if (result.escalation) {
@@ -43,6 +50,34 @@ export function formatScorecardMarkdown(result: ScanResult, threshold: number): 
       );
     }
   }
+
+  return lines.join('\n');
+}
+
+export function formatStepSummaryMarkdown(result: ScanResult, threshold: number): string {
+  const gateText = gateSummary(result.score, threshold);
+  const ignoredNote = result.ignoredFiles > 0 ? ` (${result.ignoredFiles} ignored)` : '';
+
+  const lines: string[] = [
+    `## PR Risk Scorer: ${result.score}/100 — ${result.label}`,
+    '',
+    `**Gate:** ${gateText} | **Findings:** ${result.findings.length} | **Files:** ${result.summary}${ignoredNote} | **Adapter:** \`${result.adapter}\``,
+  ];
+
+  if (result.escalation) {
+    lines.push(
+      `> Base score ${result.escalation.baseScore}/100 escalated to ${result.escalation.escalatedScore}/100 (${result.escalation.reason}).`,
+    );
+  }
+
+  lines.push(
+    '',
+    '| Category | Score | Weight | Findings |',
+    '| :--- | ---: | ---: | ---: |',
+    ...result.breakdown.map(
+      (b) => `| ${b.label} | ${b.score} | ${b.max} | ${b.findingCount} |`,
+    ),
+  );
 
   return lines.join('\n');
 }

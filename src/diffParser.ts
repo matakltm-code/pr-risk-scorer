@@ -3,6 +3,26 @@ import type { DiffFile, DiffLine, ParsedDiff } from './types';
 const HUNK_HEADER_RE = /^@@\s+-(\d+)(?:,\d+)?\s+\+(\d+)(?:,\d+)?\s+@@/;
 const DIFF_GIT_RE = /^diff --git a\/(.+?)\s+b\/(.+)$/;
 
+export const DEFAULT_IGNORE_PATTERNS: readonly string[] = [
+  'package-lock.json',
+  'yarn.lock',
+  'pnpm-lock.yaml',
+  'bun.lock',
+  'bun.lockb',
+  'composer.lock',
+  'poetry.lock',
+  'Cargo.lock',
+  'go.sum',
+  'vendor/**',
+  'node_modules/**',
+  'dist/**',
+  'build/**',
+  '**/*.min.js',
+  '**/*.min.css',
+  '**/*.generated.*',
+  '**/*.snap',
+];
+
 function normalizePath(raw: string): string {
   const trimmed = raw.trim();
   if (trimmed === '/dev/null') return trimmed;
@@ -12,7 +32,52 @@ function normalizePath(raw: string): string {
   return trimmed;
 }
 
+export function globToRegExp(pattern: string): RegExp {
+  const normalized = pattern.trim().replace(/^\/+/, '');
+  let regex = '^';
+  let i = 0;
+
+  while (i < normalized.length) {
+    const ch = normalized[i];
+    if (ch === '*') {
+      if (normalized[i + 1] === '*') {
+        if (normalized[i + 2] === '/') {
+          regex += '(?:.*/)?';
+          i += 3;
+        } else {
+          regex += '.*';
+          i += 2;
+        }
+      } else {
+        regex += '[^/]*';
+        i += 1;
+      }
+    } else if (ch === '?') {
+      regex += '[^/]';
+      i += 1;
+    } else if (/[.+^${}()|[\]\\]/.test(ch)) {
+      regex += `\\${ch}`;
+      i += 1;
+    } else {
+      regex += ch;
+      i += 1;
+    }
+  }
+
+  regex += '$';
+  return new RegExp(regex, 'i');
+}
+
+export function shouldIgnorePath(filePath: string, patterns: readonly string[]): boolean {
+  const normalized = filePath.replace(/\\/g, '/').replace(/^\.\//, '');
+  return patterns.some((pattern) => globToRegExp(pattern).test(normalized));
+}
+
 function finalizeFile(file: DiffFile | null): DiffFile | null {
+  if (!file) return null;
+  if (file.oldPath !== file.newPath && file.oldPath !== '/dev/null' && file.newPath !== '/dev/null') {
+    file.isRenamed = true;
+  }
   return file;
 }
 
@@ -36,6 +101,8 @@ export function parseUnifiedDiff(rawDiff: string): ParsedDiff {
         deletions: 0,
         isNewFile: false,
         isDeletedFile: false,
+        isRenamed: false,
+        isBinary: false,
         lines: [],
         addedLines: [],
         removedLines: [],
@@ -60,6 +127,8 @@ export function parseUnifiedDiff(rawDiff: string): ParsedDiff {
         deletions: 0,
         isNewFile: false,
         isDeletedFile: false,
+        isRenamed: false,
+        isBinary: false,
         lines: [{ kind: 'meta', content: line, oldLineNumber: null, newLineNumber: null }],
         addedLines: [],
         removedLines: [],
@@ -82,12 +151,21 @@ export function parseUnifiedDiff(rawDiff: string): ParsedDiff {
       continue;
     }
 
-    if (
-      line.startsWith('index ') ||
-      line.startsWith('similarity index ') ||
-      line.startsWith('rename from ') ||
-      line.startsWith('rename to ')
-    ) {
+    if (line.startsWith('rename from ') || line.startsWith('rename to ')) {
+      const file = ensureFile();
+      file.isRenamed = true;
+      file.lines.push({ kind: 'meta', content: line, oldLineNumber: null, newLineNumber: null });
+      continue;
+    }
+
+    if (line.startsWith('Binary files ') || line.startsWith('GIT binary patch')) {
+      const file = ensureFile();
+      file.isBinary = true;
+      file.lines.push({ kind: 'meta', content: line, oldLineNumber: null, newLineNumber: null });
+      continue;
+    }
+
+    if (line.startsWith('index ') || line.startsWith('similarity index ')) {
       const file = ensureFile();
       file.lines.push({ kind: 'meta', content: line, oldLineNumber: null, newLineNumber: null });
       continue;

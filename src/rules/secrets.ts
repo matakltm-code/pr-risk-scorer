@@ -127,6 +127,24 @@ function maskSecret(secret: string): string {
   return `${secret.slice(0, 8)}****${secret.slice(-4)}`;
 }
 
+const CREDENTIAL_ASSIGN_GLOBAL_RE =
+  /((?:api[_-]?key|secret|password|auth[_-]?token|private[_-]?key|access[_-]?token)\s*[:=]\s*["'`])([A-Za-z0-9/+_=.-]{20,})(["'`])/gi;
+
+export function redactSecrets(text: string): string {
+  let sanitized = text;
+  for (const pattern of SECRET_PATTERNS) {
+    const globalRegex = new RegExp(pattern.regex.source, 'g');
+    sanitized = sanitized.replace(globalRegex, (match) =>
+      pattern.rule === 'SEC-LEAK-004' ? '[REDACTED PRIVATE KEY]' : maskSecret(match),
+    );
+  }
+  return sanitized.replace(
+    CREDENTIAL_ASSIGN_GLOBAL_RE,
+    (_full, prefix: string, secret: string, quote: string) =>
+      `${prefix}${maskSecret(secret)}${quote}`,
+  );
+}
+
 function shannonEntropy(value: string): number {
   const counts = new Map<string, number>();
   for (const ch of value) {

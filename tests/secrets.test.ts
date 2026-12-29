@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseUnifiedDiff } from '../src/diffParser';
-import { evaluateSecretRules } from '../src/rules/secrets';
+import { evaluateSecretRules, redactSecrets } from '../src/rules/secrets';
 
 describe('evaluateSecretRules', () => {
   it('ignores safe environment variable references and placeholders', () => {
@@ -72,5 +72,22 @@ describe('evaluateSecretRules', () => {
     ].join('\n'));
     const findings = evaluateSecretRules(parsed, 'generic');
     expect(findings).toHaveLength(1);
+  });
+});
+
+describe('redactSecrets', () => {
+  it('redacts known tokens, PEM headers, and credential assignments while preserving clean text', () => {
+    const stripeKey = ['sk', 'live', '51N9xK2eZvKYlo2C08x9QpLmT4vR'].join('_');
+    const pemHeader = ['-----BEGIN RSA', 'PRIVATE KEY-----'].join(' ');
+    const assigned = 'a9X2B7kLmN3qR8tV5wY1zC4d';
+
+    const raw = `Stripe=${stripeKey} PEM=${pemHeader} api_key="${assigned}"`;
+    const redacted = redactSecrets(raw);
+
+    expect(redacted).not.toContain(stripeKey);
+    expect(redacted).toContain('[REDACTED PRIVATE KEY]');
+    expect(redacted).not.toContain(assigned);
+    expect(redacted).toContain('****');
+    expect(redactSecrets('no secrets here')).toBe('no secrets here');
   });
 });
