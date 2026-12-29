@@ -73,22 +73,33 @@ No code changes are started from this document until explicitly scheduled.
 ---
 
 ### 4. Eliminate Manual Sync Between `src/` and `web/src/lib/`
-![IDEA](https://img.shields.io/badge/status-IDEA-2563eb) **Priority:** Medium
+![DONE](https://img.shields.io/badge/status-DONE-16a34a) **Priority:** Medium
 
-- The scoring engine currently lives in both `src/` and `web/src/lib/` and is kept aligned manually (guarded by the parity test).
+- **What was done:**
+  - Added a zero-dependency script at `scripts/sync-engine.mjs` with root npm scripts `npm run sync:engine` and `npm run check:engine`.
+  - Added `npm run check:engine` to `.github/workflows/ci.yml` so any drift between `src/` and `web/src/lib/` fails CI immediately.
+  - Updated `CONTRIBUTING.md` to document the sync workflow.
+- **Why:** Keeping `web/src/lib/` self-contained preserves standalone Vercel builds when Root Directory is set to `web/`, while automated byte-level CI verification eliminates silent drift between the Action and browser engines.
 - **Tasks:**
-  - [ ] Evaluate importing the shared engine into `web/` via alias or adding an automated sync check script.
-  - [ ] Keep standalone `web/` builds (e.g., Vercel) working cleanly.
+  - [x] Implement automated sync and CI drift check (`scripts/sync-engine.mjs` + `check:engine`).
+  - [x] Keep standalone `web/` builds (e.g., Vercel) working cleanly.
 
 ---
 
 ### 5. Cleanup & Consistency Polish
-![IDEA](https://img.shields.io/badge/status-IDEA-2563eb) **Priority:** Low
+![DONE](https://img.shields.io/badge/status-DONE-16a34a) **Priority:** Low
 
-- **Unused root dependencies:** Evaluate removing unused packages (`express`, `dotenv`, `@google/genai`, `@types/express`) from root `package.json` to keep `npm ci` lean.
-- **Ignored-file indicator in Playground UI:** Display `result.ignoredFiles` in `web/src/components/ScorecardPreview.tsx` when greater than `0`.
-- **Workflow checkout version parity:** Align `generateWorkflowYaml()` in `src/reporter.ts` and `README.md` (`actions/checkout@v4` vs `@v7`).
-- **Repository license:** Add a `LICENSE` file before public adoption of the Action.
+- **What was done:**
+  - **Ignored-file indicator in Playground UI:** Updated `web/src/components/ScorecardPreview.tsx` to display `result.ignoredFiles` when greater than `0`.
+  - **Workflow checkout version parity:** Updated `actions/checkout@v4` → `actions/checkout@v7` in `src/reporter.ts` (synced to `web/src/lib/reporter.ts`) and `README.md`.
+  - **Repository license:** Added an MIT `LICENSE` file at the repo root.
+  - **Unused root dependencies:** Confirmed `express`, `dotenv`, and `@google/genai` have zero imports in `src/` or `web/src/`. Kept intact in root `package.json` for now to avoid disrupting the managed workspace lockfile/runtime (`dist/action.cjs` bundles zero external runtime dependencies).
+- **Why:** Improves UI clarity, keeps generated workflows aligned with CI, enables public open-source reuse via MIT licensing, and avoids breaking the host workspace environment while keeping the Action bundle self-contained.
+- **Tasks:**
+  - [x] Display `result.ignoredFiles` in `ScorecardPreview.tsx` when `> 0`.
+  - [x] Align `generateWorkflowYaml()` and `README.md` to `actions/checkout@v7`.
+  - [x] Add MIT `LICENSE` file at repository root.
+  - [x] Audit unused root dependencies (verified zero imports; kept safely deferred for host environment compatibility).
 
 ---
 

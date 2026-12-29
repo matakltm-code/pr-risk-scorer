@@ -127,6 +127,11 @@ export function ScorecardPreview({ result, threshold, prNumber }: ScorecardPrevi
               {result.escalation.escalatedScore}/100 — {result.escalation.reason}
             </p>
           )}
+          {result.ignoredFiles > 0 && (
+            <p className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+              {result.ignoredFiles} {result.ignoredFiles === 1 ? 'file' : 'files'} ignored (binary, lockfile, or generated path)
+            </p>
+          )}
         </div>
 
         {/* Weighted Breakdown Bars */}

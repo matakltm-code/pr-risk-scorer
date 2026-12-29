@@ -26,6 +26,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist web/dist coverage",
     "lint": "tsc --noEmit",
+    "sync:engine": "node scripts/sync-engine.mjs",
+    "check:engine": "node scripts/sync-engine.mjs --check",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },

@@ -97,7 +97,7 @@ export function generateWorkflowYaml(config: WizardConfig): string {
     '  risk-score:',
     '    runs-on: ubuntu-latest',
     '    steps:',
-    '      - uses: actions/checkout@v4',
+    '      - uses: actions/checkout@v7',
     '      - uses: matakltm-code/pr-risk-scorer@v1',
     '        with:',
     `          adapter: ${config.adapter}`,
