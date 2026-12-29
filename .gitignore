@@ -21,5 +21,6 @@ npm-debug.log*
 .DS_Store
 Thumbs.db
 
-# Local workspace metadata
+# Local workspace metadata & uploaded chat attachments
 metadata.json
+public/assets/aistudio/
