@@ -201,6 +201,7 @@ describe('reporter', () => {
     expect(off).toContain('contents: read');
     expect(off).toContain('pull-requests: write');
     expect(off).toContain('uses: matakltm-code/pr-risk-scorer@v1');
+    expect(off).toContain('github-token: ${{ secrets.GITHUB_TOKEN }}');
     expect(off).toContain('ai-summary: false');
     expect(off).not.toContain('GEMINI_API_KEY');
 

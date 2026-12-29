@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, CheckCircle2, Copy, FileCode2 } from 'lucide-react';
+import { Check, CheckCircle2, Copy, FileCode2, KeyRound, ShieldCheck } from 'lucide-react';
 import { copyToClipboard } from '../lib/clipboard';
 import { generateWorkflowYaml } from '../lib/reporter';
 import type { StackAdapter, WizardConfig } from '../lib/types';
@@ -18,6 +18,7 @@ const ADAPTER_OPTIONS: Array<{ id: StackAdapter; label: string }> = [
 
 export function SetupWizard({ config, onChangeConfig }: SetupWizardProps) {
   const [copied, setCopied] = useState(false);
+  const [copiedSecret, setCopiedSecret] = useState(false);
 
   useEffect(() => {
     if (!copied) return;
@@ -25,11 +26,22 @@ export function SetupWizard({ config, onChangeConfig }: SetupWizardProps) {
     return () => window.clearTimeout(timer);
   }, [copied]);
 
+  useEffect(() => {
+    if (!copiedSecret) return;
+    const timer = window.setTimeout(() => setCopiedSecret(false), 1500);
+    return () => window.clearTimeout(timer);
+  }, [copiedSecret]);
+
   const workflowYaml = useMemo(() => generateWorkflowYaml(config), [config]);
 
   const handleCopyYaml = async () => {
     await copyToClipboard(workflowYaml);
     setCopied(true);
+  };
+
+  const handleCopySecretName = async () => {
+    await copyToClipboard('GEMINI_API_KEY');
+    setCopiedSecret(true);
   };
 
   return (
@@ -186,6 +198,62 @@ export function SetupWizard({ config, onChangeConfig }: SetupWizardProps) {
                 <code>{workflowYaml}</code>
               </pre>
             </div>
+
+            {config.aiSummary && (
+              <div
+                role="region"
+                aria-label="Optional AI Summary secret setup"
+                className="p-4 rounded-md bg-primary-container/60 border border-primary/25 flex flex-col gap-3"
+              >
+                <div className="flex items-start gap-2.5">
+                  <KeyRound className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <h3 className="font-body text-title-sm text-on-primary-container">
+                      Repository Secret Setup for AI Summary
+                    </h3>
+                    <p className="font-body text-body-sm text-on-surface-variant">
+                      Add your key under{' '}
+                      <span className="font-semibold text-on-surface">
+                        Settings → Secrets and variables → Actions → New repository secret
+                      </span>{' '}
+                      using this exact name:
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded bg-surface-container border border-outline-variant">
+                  <code className="font-mono text-mono-sm font-semibold text-primary break-all">
+                    GEMINI_API_KEY
+                  </code>
+                  <button
+                    type="button"
+                    onClick={handleCopySecretName}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-surface-container-low text-on-surface hover:bg-surface-variant border border-outline-variant font-body text-label-sm transition-colors duration-state-change ease-state-change whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                  >
+                    {copiedSecret ? (
+                      <Check className="w-3.5 h-3.5 text-risk-low" aria-hidden="true" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5 text-on-surface-variant" aria-hidden="true" />
+                    )}
+                    <span>{copiedSecret ? 'Copied' : 'Copy Name'}</span>
+                  </button>
+                </div>
+
+                <div className="flex flex-col gap-1.5 font-body text-body-sm text-on-surface-variant">
+                  <p>
+                    <span className="font-semibold text-on-surface">No extra GitHub token needed:</span>{' '}
+                    <code className="font-mono text-mono-sm text-on-surface">GITHUB_TOKEN</code> is created automatically by GitHub Actions — just keep{' '}
+                    <code className="font-mono text-mono-sm text-on-surface">pull-requests: write</code> in the workflow above.
+                  </p>
+                  <p className="flex items-start gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-risk-low shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>
+                      Deterministic scoring always runs first, detected secrets are redacted before calling Gemini, and a missing key or 8-second timeout won&apos;t fail your PR check.
+                    </span>
+                  </p>
+                </div>
+              </div>
+            )}
 
             {/* 3-Step Install Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

@@ -100,6 +100,7 @@ export function generateWorkflowYaml(config: WizardConfig): string {
     '      - uses: actions/checkout@v7',
     '      - uses: matakltm-code/pr-risk-scorer@v1',
     '        with:',
+    '          github-token: ${{ secrets.GITHUB_TOKEN }}',
     `          adapter: ${config.adapter}`,
     `          fail-above: ${config.threshold}`,
     '          comment-on-pr: true',
