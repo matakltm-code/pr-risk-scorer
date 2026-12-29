@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Menu, ShieldCheck, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 
 interface HeaderProps {
   onOpenRules: () => void;
@@ -50,12 +50,14 @@ export function Header({ onOpenRules }: HeaderProps) {
           onClick={() => setMobileMenuOpen(false)}
           className="flex items-center gap-2.5 text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded-sm whitespace-nowrap shrink-0"
         >
-          <span
-            className="w-7 h-7 rounded bg-primary text-on-primary flex items-center justify-center shrink-0"
-            aria-hidden="true"
-          >
-            <ShieldCheck className="w-4 h-4" strokeWidth={2} />
-          </span>
+          <img
+            src="/favicon.svg"
+            alt=""
+            width="28"
+            height="28"
+            className="w-7 h-7 rounded shrink-0"
+            referrerPolicy="no-referrer"
+          />
           <span className="font-headline text-title-sm text-on-surface">
             PR Risk Scorer
           </span>
