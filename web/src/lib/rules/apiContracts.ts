@@ -39,7 +39,6 @@ function isApiSurfaceFile(file: DiffFile, adapter: StackAdapter): boolean {
   const lower = file.path.toLowerCase();
   if (/(^|\/)(api|routes?|controllers?|handlers?|openapi|schemas?|dto)\//.test(lower)) return true;
   if (/openapi\.(yaml|yml|json)$/.test(lower)) return true;
-  if (adapter === 'laravel' && lower.includes('routes/')) return true;
   if (adapter === 'python' && /(routers?|views?|endpoints?)\.py$/.test(lower)) return true;
   return false;
 }
@@ -156,12 +155,12 @@ export function evaluateApiContractRules(parsed: ParsedDiff, adapter: StackAdapt
     // Check unverified exported service return/throw shifts when tests are missing
     if (!apiSurface && serviceSurface && !hasTests) {
       const hasExportedHeader = file.lines.some((l) => EXPORTED_FN_HEADER_RE.test(l.content));
+      const addedReturn = file.addedLines.find((l) => RETURN_OR_THROW_RE.test(l.content));
       const changedReturn =
         file.removedLines.some((l) => RETURN_OR_THROW_RE.test(l.content)) &&
-        file.addedLines.some((l) => RETURN_OR_THROW_RE.test(l.content));
+        addedReturn !== undefined;
 
       if (hasExportedHeader && changedReturn) {
-        const line = file.addedLines.find((l) => RETURN_OR_THROW_RE.test(l.content))?.lineNumber ?? null;
         findings.push({
           id: `api-ctr-003-${file.path}`,
           rule: 'API-CTR-003',
@@ -171,7 +170,7 @@ export function evaluateApiContractRules(parsed: ParsedDiff, adapter: StackAdapt
           points: 18,
           title: 'Unverified return behavior shift in exported service',
           file: file.path,
-          line,
+          line: addedReturn.lineNumber,
           detail: `Modified return value calculation or error contract in ${file.path} with no accompanying contract or unit test assertions.`,
           recommendation: 'Verify caller expectations and add contract assertions covering the updated return behavior.',
         });

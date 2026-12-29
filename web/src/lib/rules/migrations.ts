@@ -39,7 +39,6 @@ function isMigrationFile(path: string, adapter: StackAdapter): boolean {
   const lower = path.toLowerCase();
   if (/(^|\/)(migrations?|migrate|db\/migrate|schema)(\/|$)/.test(lower)) return true;
   if (lower.endsWith('.sql')) return true;
-  if (adapter === 'laravel' && lower.includes('database/migrations/')) return true;
   if (adapter === 'python' && (lower.includes('alembic/') || lower.includes('versions/'))) return true;
   return false;
 }

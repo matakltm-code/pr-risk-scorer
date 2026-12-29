@@ -1,5 +1,7 @@
 # PR Risk Scorer
 
+[![CI](https://github.com/matakltm-code/pr-risk-scorer/actions/workflows/ci.yml/badge.svg)](https://github.com/matakltm-code/pr-risk-scorer/actions/workflows/ci.yml)
+
 Deterministic pull request risk scoring before merge. Evaluates unified git diffs on a 0–100 scale for unsafe database migrations, missing test coverage, leaked secrets, and API contract breaks—with zero required LLM calls and an optional AI summary when enabled.
 
 ## Monorepo Layout
@@ -54,9 +56,14 @@ Build commands:
 
 ```bash
 npm run lint           # Type-check both src/ and web/src/
+npm run test:coverage  # Run unit tests with 100% core coverage gate
 npm run build          # Build the web playground into dist/
 npm run build:action   # Bundle src/action.ts into dist/action.js for the GitHub Action
 ```
+
+### Testing & CI
+
+CI runs on every pull request, push to `main`, and manual dispatch via `.github/workflows/ci.yml`. Deterministic core modules (`src/diffParser.ts`, `src/scorer.ts`, `src/reporter.ts`, and `src/rules/**`) are gated at **100% coverage** across lines, branches, functions, and statements—coverage reports are uploaded as temporary workflow artifacts and never committed to Git. See [CONTRIBUTING.md](./CONTRIBUTING.md) for contributor rules.
 
 ## GitHub Actions Setup
 

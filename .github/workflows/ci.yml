@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  action-core:
+    name: Action & Core (100% Coverage)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install root dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check Action and web source
+        run: npm run lint
+
+      - name: Run unit tests and enforce 100% core coverage
+        run: npm run test:coverage
+
+      - name: Bundle GitHub Action
+        run: npm run build:action
+
+      - name: Upload coverage report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: core-coverage-report
+          path: coverage/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  web-playground:
+    name: Web Playground (web/)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install web dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check web playground
+        run: npm run lint
+
+      - name: Build web playground
+        run: npm run build

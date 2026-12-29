@@ -32,7 +32,6 @@ function isTestFile(path: string, adapter: StackAdapter): boolean {
   if (/(^|\/)(tests?|specs?|__tests__)\//.test(lower)) return true;
   if (/\.(test|spec)\.[a-z0-9]+$/.test(lower)) return true;
   if (lower.endsWith('_test.go') || lower.endsWith('test.php')) return true;
-  if (adapter === 'python' && /(^|\/)test_[^/]+\.py$/.test(lower)) return true;
   if (adapter === 'laravel' && /(^|\/)(feature|unit)\/.*\.php$/.test(lower)) return true;
   if (/(^|\/)test_[^/]+\.py$/.test(lower)) return true;
   return false;

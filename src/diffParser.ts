@@ -13,10 +13,6 @@ function normalizePath(raw: string): string {
 }
 
 function finalizeFile(file: DiffFile | null): DiffFile | null {
-  if (!file) return null;
-  if (!file.path) {
-    file.path = file.newPath !== '/dev/null' ? file.newPath : file.oldPath;
-  }
   return file;
 }
 

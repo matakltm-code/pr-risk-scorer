@@ -124,10 +124,7 @@ const CREDENTIAL_ASSIGN_RE =
 const SAFE_ENV_REFERENCE_RE = /process\.env|import\.meta\.env|os\.getenv|env\(|\$\{\{|EXAMPLE|PLACEHOLDER|YOUR_/i;
 
 function maskSecret(secret: string): string {
-  if (secret.length <= 10) return '****';
-  const prefix = secret.slice(0, 8);
-  const suffix = secret.slice(-4);
-  return `${prefix}****${suffix}`;
+  return `${secret.slice(0, 8)}****${secret.slice(-4)}`;
 }
 
 function shannonEntropy(value: string): number {
@@ -183,24 +180,21 @@ export function evaluateSecretRules(parsed: ParsedDiff, _adapter: StackAdapter):
       const assignMatch = CREDENTIAL_ASSIGN_RE.exec(line);
       if (assignMatch) {
         const literal = assignMatch[1];
-        if (shannonEntropy(literal) >= 3.6) {
-          const key = `SEC-LEAK-006:${file.path}:${added.lineNumber}`;
-          if (!seen.has(key)) {
-            seen.add(key);
-            findings.push({
-              id: `sec-leak-006-${file.path}-${added.lineNumber}`,
-              rule: 'SEC-LEAK-006',
-              category: 'secrets',
-              severity: 'high',
-              tone: 'high',
-              points: 8,
-              title: 'High-entropy credential literal committed',
-              file: file.path,
-              line: added.lineNumber,
-              detail: `Detected high-entropy secret literal (${maskSecret(literal)}, entropy ${shannonEntropy(literal).toFixed(2)} bits/char).`,
-              recommendation: 'Move credential material to environment secrets and rotate the exposed value.',
-            });
-          }
+        const entropy = shannonEntropy(literal);
+        if (entropy >= 3.6) {
+          findings.push({
+            id: `sec-leak-006-${file.path}-${added.lineNumber}`,
+            rule: 'SEC-LEAK-006',
+            category: 'secrets',
+            severity: 'high',
+            tone: 'high',
+            points: 8,
+            title: 'High-entropy credential literal committed',
+            file: file.path,
+            line: added.lineNumber,
+            detail: `Detected high-entropy secret literal (${maskSecret(literal)}, entropy ${entropy.toFixed(2)} bits/char).`,
+            recommendation: 'Move credential material to environment secrets and rotate the exposed value.',
+          });
         }
       }
     }

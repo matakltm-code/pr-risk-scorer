@@ -51,7 +51,7 @@ function sortFindings(findings: Finding[]): Finding[] {
 }
 
 export function scoreDiff(rawDiff: string, adapter: StackAdapter = 'generic'): ScanResult {
-  const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const start = performance.now();
   const parsed = parseUnifiedDiff(rawDiff);
 
   const rawFindings: Finding[] = [
@@ -108,7 +108,7 @@ export function scoreDiff(rawDiff: string, adapter: StackAdapter = 'generic'): S
     }
   }
 
-  const end = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const end = performance.now();
   const latencyMs = Math.max(0.1, Number((end - start).toFixed(1)));
   const tone = overallTone(score);
 
