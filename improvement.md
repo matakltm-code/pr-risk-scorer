@@ -60,12 +60,15 @@ No code changes are started from this document until explicitly scheduled.
 ---
 
 ### 3. Add Unit Tests for `src/action.ts`
-![PENDING](https://img.shields.io/badge/status-PENDING-d97706) **Priority:** Medium
+![DONE](https://img.shields.io/badge/status-DONE-16a34a) **Priority:** Medium
 
-- Deterministic core modules already have 100% coverage, while `src/action.ts` (diff fallback, config loading, paginated comment create/update, token fallback, AI redaction & timeout) is only covered by manual dogfood PR tests.
+- **What was done:**
+  - Extracted Action runtime helpers and `runAction()` into `src/actionCore.ts` (zero side effects on import) and kept `src/action.ts` as a thin CLI entrypoint calling `runAction()`.
+  - Added `tests/action.test.ts` covering input/adapter/threshold parsing, `.pr-risk.json` loading & invalid JSON handling, `GITHUB_EVENT_PATH` parsing, `baseSha...headSha` diff & `HEAD~1..HEAD` fallback, secret redaction & timeout handling for optional AI summaries, paginated PR comment lookup, `PATCH`/`POST` comment upserting, HTTP error diagnostics, `GITHUB_OUTPUT` heredoc formatting, and end-to-end `runAction()` precedence.
+- **Why:** Splitting the CLI wrapper from `actionCore.ts` lets Vitest exercise the full Action runtime without esbuild CJS warnings or `VITEST` environment hacks, catching regressions before manual PR dogfooding while preserving the 100% coverage gate on deterministic core modules.
 - **Tasks:**
-  - [ ] Refactor small helpers for clean testability without changing runtime behavior.
-  - [ ] Add mocked Vitest tests covering happy paths and failure cases in `src/action.ts`.
+  - [x] Refactor small helpers for clean testability without changing runtime behavior.
+  - [x] Add mocked Vitest tests covering happy paths and failure cases in `src/action.ts`.
 
 ---
 
